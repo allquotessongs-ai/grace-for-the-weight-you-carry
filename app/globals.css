@@ -109,7 +109,6 @@ input:focus-visible + .custom-checkbox {
 
 .hero-image {
   z-index: -3;
-  background-image: url("/hero-dawn.png");
   background-position: center;
   background-size: cover;
   transform: scale(1.015);

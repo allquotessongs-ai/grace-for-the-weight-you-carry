@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "rochelle-devotional-reflection-v1";
+const ASSET_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const reflectionParagraphs = [
   "Some mornings begin with responsibilities already waiting for you.",
@@ -287,7 +288,11 @@ export default function Home() {
       <div className="ambient ambient-two" aria-hidden="true" />
 
       <section className="hero" aria-labelledby="page-title">
-        <div className="hero-image" aria-hidden="true" />
+        <div
+          className="hero-image"
+          aria-hidden="true"
+          style={{ backgroundImage: `url("${ASSET_BASE_PATH}/hero-dawn.png")` }}
+        />
         <div className="hero-scrim" aria-hidden="true" />
 
         <div className="hero-inner">
