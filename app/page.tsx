@@ -57,6 +57,7 @@ export default function Home() {
   const swanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioFadeFrameRef = useRef<number | null>(null);
+  const musicPlayingRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -192,26 +193,77 @@ export default function Home() {
       setMusicNotice("");
       audio.volume = 0;
       await audio.play();
+      musicPlayingRef.current = true;
       setMusicPlaying(true);
       fadeMusic(0.42, 1300);
     } catch {
+      musicPlayingRef.current = false;
       setMusicPlaying(false);
       setMusicNotice("Your browser paused the music. Tap Play Gratitude again to begin.");
     }
   };
 
   const stopMusic = () => {
+    musicPlayingRef.current = false;
     setMusicPlaying(false);
     fadeMusic(0, 650, () => audioRef.current?.pause());
   };
 
   const toggleMusic = () => {
-    if (musicPlaying) {
+    if (musicPlayingRef.current) {
       stopMusic();
     } else {
       void startMusic();
     }
   };
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    let active = true;
+
+    const removeUnlockListeners = () => {
+      window.removeEventListener("pointerdown", unlockMusic);
+      window.removeEventListener("keydown", unlockMusic);
+    };
+
+    const unlockMusic = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest(".music-toggle")) return;
+
+      removeUnlockListeners();
+      if (audio.paused) void startMusic();
+    };
+
+    const attemptAutoplay = async () => {
+      try {
+        audio.volume = 0;
+        await audio.play();
+        if (!active) {
+          audio.pause();
+          return;
+        }
+
+        musicPlayingRef.current = true;
+        setMusicPlaying(true);
+        setMusicNotice("");
+        fadeMusic(0.42, 1300);
+      } catch {
+        if (!active) return;
+        setMusicNotice("Music will begin after your first tap or keypress.");
+        window.addEventListener("pointerdown", unlockMusic);
+        window.addEventListener("keydown", unlockMusic);
+      }
+    };
+
+    void attemptAutoplay();
+
+    return () => {
+      active = false;
+      removeUnlockListeners();
+    };
+  }, []);
 
   const releaseSwan = () => {
     if (swanFlying) return;

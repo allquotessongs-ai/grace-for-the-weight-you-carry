@@ -67,6 +67,10 @@ test("includes device-only reflection and accessible interaction safeguards", as
   assert.match(page, /HTMLAudioElement/);
   assert.match(page, /audio\.play\(\)/);
   assert.match(page, /audio\.volume/);
+  assert.match(page, /attemptAutoplay/);
+  assert.match(page, /Music will begin after your first tap or keypress\./);
+  assert.match(page, /window\.addEventListener\("pointerdown", unlockMusic\)/);
+  assert.match(page, /window\.addEventListener\("keydown", unlockMusic\)/);
   assert.doesNotMatch(page, /AudioContext/);
   assert.match(page, /aria-pressed=\{musicPlaying\}/);
   assert.match(page, /swanFlying/);
