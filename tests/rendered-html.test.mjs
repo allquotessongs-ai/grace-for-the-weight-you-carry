@@ -42,7 +42,8 @@ test("server-renders the complete devotional", async () => {
   assert.match(html, /Give me today’s reminder/);
   assert.match(html, /A prayer for your shift/);
   assert.match(html, /Go with me as I enter the hospital/);
-  assert.match(html, /Play soft music/);
+  assert.match(html, /Play Gratitude/);
+  assert.match(html, /gratitude-brandon-lake\.mp3/);
   assert.match(html, /Open a hidden message for Rochelle/);
   assert.match(html, /I love you, Rochelle/);
   assert.match(html, /From Raheed/);
@@ -63,7 +64,10 @@ test("includes device-only reflection and accessible interaction safeguards", as
   assert.match(page, /role="status"/);
   assert.match(page, /aria-live="polite"/);
   assert.match(page, /IntersectionObserver/);
-  assert.match(page, /AudioContext/);
+  assert.match(page, /HTMLAudioElement/);
+  assert.match(page, /audio\.play\(\)/);
+  assert.match(page, /audio\.volume/);
+  assert.doesNotMatch(page, /AudioContext/);
   assert.match(page, /aria-pressed=\{musicPlaying\}/);
   assert.match(page, /swanFlying/);
   assert.match(page, /I love you, Rochelle/);
@@ -72,5 +76,6 @@ test("includes device-only reflection and accessible interaction safeguards", as
   assert.match(css, /@media \(max-width: 560px\)/);
 
   await access(new URL("../public/hero-dawn.png", import.meta.url));
+  await access(new URL("../public/audio/gratitude-brandon-lake.mp3", import.meta.url));
   await assert.rejects(access(new URL("../app/_sites-preview", import.meta.url)));
 });

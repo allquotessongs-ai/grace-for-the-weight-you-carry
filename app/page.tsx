@@ -49,17 +49,14 @@ export default function Home() {
   const [copyStatus, setCopyStatus] = useState("");
   const [prayerVisible, setPrayerVisible] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
+  const [musicNotice, setMusicNotice] = useState("");
   const [swanFlying, setSwanFlying] = useState(false);
   const [loveMessageVisible, setLoveMessageVisible] = useState(false);
   const prayerRef = useRef<HTMLElement | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const musicGainRef = useRef<GainNode | null>(null);
-  const musicOscillatorsRef = useRef<OscillatorNode[]>([]);
-  const musicIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const audioSuspendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const melodyIndexRef = useRef(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioFadeFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     try {
@@ -116,10 +113,8 @@ export default function Home() {
     () => () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (swanTimerRef.current) clearTimeout(swanTimerRef.current);
-      if (musicIntervalRef.current) clearInterval(musicIntervalRef.current);
-      if (audioSuspendTimerRef.current) clearTimeout(audioSuspendTimerRef.current);
-      musicOscillatorsRef.current.forEach((oscillator) => oscillator.stop());
-      void audioContextRef.current?.close();
+      if (audioFadeFrameRef.current) cancelAnimationFrame(audioFadeFrameRef.current);
+      audioRef.current?.pause();
     },
     [],
   );
@@ -168,104 +163,46 @@ export default function Home() {
     copyTimerRef.current = setTimeout(() => setCopyStatus(""), 3200);
   };
 
-  const playBellNote = (context: AudioContext, output: AudioNode) => {
-    const notes = [523.25, 659.25, 783.99, 659.25];
-    const oscillator = context.createOscillator();
-    const noteGain = context.createGain();
-    const now = context.currentTime;
+  const fadeMusic = (targetVolume: number, duration: number, onComplete?: () => void) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audioFadeFrameRef.current) cancelAnimationFrame(audioFadeFrameRef.current);
 
-    oscillator.type = "sine";
-    oscillator.frequency.value = notes[melodyIndexRef.current % notes.length];
-    melodyIndexRef.current += 1;
-    noteGain.gain.setValueAtTime(0.0001, now);
-    noteGain.gain.exponentialRampToValueAtTime(0.026, now + 0.08);
-    noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
-    oscillator.connect(noteGain).connect(output);
-    oscillator.start(now);
-    oscillator.stop(now + 2.9);
+    const initialVolume = audio.volume;
+    const startedAt = performance.now();
+    const updateVolume = (now: number) => {
+      const progress = Math.min((now - startedAt) / duration, 1);
+      audio.volume = initialVolume + (targetVolume - initialVolume) * progress;
+      if (progress < 1) {
+        audioFadeFrameRef.current = requestAnimationFrame(updateVolume);
+      } else {
+        audioFadeFrameRef.current = null;
+        onComplete?.();
+      }
+    };
+
+    audioFadeFrameRef.current = requestAnimationFrame(updateVolume);
   };
 
   const startMusic = async () => {
-    if (audioSuspendTimerRef.current) {
-      clearTimeout(audioSuspendTimerRef.current);
-      audioSuspendTimerRef.current = null;
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    try {
+      setMusicNotice("");
+      audio.volume = 0;
+      await audio.play();
+      setMusicPlaying(true);
+      fadeMusic(0.42, 1300);
+    } catch {
+      setMusicPlaying(false);
+      setMusicNotice("Your browser paused the music. Tap Play Gratitude again to begin.");
     }
-
-    const AudioContextClass =
-      window.AudioContext ??
-      (window as typeof window & { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-
-    if (!AudioContextClass) return;
-
-    let context = audioContextRef.current;
-    let master = musicGainRef.current;
-
-    if (!context || !master) {
-      context = new AudioContextClass();
-      master = context.createGain();
-      const filter = context.createBiquadFilter();
-      const now = context.currentTime;
-
-      filter.type = "lowpass";
-      filter.frequency.value = 1150;
-      filter.Q.value = 0.4;
-      master.gain.setValueAtTime(0.0001, now);
-      master.connect(filter).connect(context.destination);
-
-      [174.61, 220, 261.63, 329.63].forEach((frequency, index) => {
-        const oscillator = context!.createOscillator();
-        const voiceGain = context!.createGain();
-        oscillator.type = index % 2 === 0 ? "sine" : "triangle";
-        oscillator.frequency.value = frequency;
-        oscillator.detune.value = index % 2 === 0 ? -3 : 3;
-        voiceGain.gain.value = index === 0 ? 0.045 : 0.025;
-        oscillator.connect(voiceGain).connect(master!);
-        oscillator.start();
-        musicOscillatorsRef.current.push(oscillator);
-      });
-
-      audioContextRef.current = context;
-      musicGainRef.current = master;
-    }
-
-    await context.resume();
-    const now = context.currentTime;
-    master.gain.cancelScheduledValues(now);
-    master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), now);
-    master.gain.exponentialRampToValueAtTime(0.48, now + 1.4);
-    playBellNote(context, master);
-
-    if (musicIntervalRef.current) clearInterval(musicIntervalRef.current);
-    musicIntervalRef.current = setInterval(() => {
-      if (audioContextRef.current && musicGainRef.current) {
-        playBellNote(audioContextRef.current, musicGainRef.current);
-      }
-    }, 5200);
-
-    setMusicPlaying(true);
   };
 
   const stopMusic = () => {
-    const context = audioContextRef.current;
-    const master = musicGainRef.current;
-    if (musicIntervalRef.current) {
-      clearInterval(musicIntervalRef.current);
-      musicIntervalRef.current = null;
-    }
-
-    if (context && master) {
-      const now = context.currentTime;
-      master.gain.cancelScheduledValues(now);
-      master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), now);
-      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
-      audioSuspendTimerRef.current = setTimeout(() => {
-        void context.suspend();
-        audioSuspendTimerRef.current = null;
-      }, 760);
-    }
-
     setMusicPlaying(false);
+    fadeMusic(0, 650, () => audioRef.current?.pause());
   };
 
   const toggleMusic = () => {
@@ -284,6 +221,12 @@ export default function Home() {
 
   return (
     <main className="devotional-page">
+      <audio
+        ref={audioRef}
+        src={`${ASSET_BASE_PATH}/audio/gratitude-brandon-lake.mp3`}
+        loop
+        preload="metadata"
+      />
       <div className="ambient ambient-one" aria-hidden="true" />
       <div className="ambient ambient-two" aria-hidden="true" />
 
@@ -306,11 +249,16 @@ export default function Home() {
                 className={`music-toggle ${musicPlaying ? "is-playing" : ""}`}
                 type="button"
                 aria-pressed={musicPlaying}
+                aria-describedby="music-notice"
                 onClick={toggleMusic}
+                title="Gratitude — Brandon Lake"
               >
                 <span className="music-bars" aria-hidden="true"><i /><i /><i /></span>
-                {musicPlaying ? "Pause music" : "Play soft music"}
+                {musicPlaying ? "Pause Gratitude" : "Play Gratitude"}
               </button>
+              <span className="visually-hidden" id="music-notice" role="status" aria-live="polite">
+                {musicNotice}
+              </span>
               <span className="for-rochelle">For Rochelle · Before your shift</span>
             </div>
           </header>
